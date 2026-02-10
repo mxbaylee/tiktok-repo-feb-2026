@@ -7,32 +7,35 @@
   <title>DFP Harness — Embed</title>
   <style>
     body {
-      font-family: 'Monaco', 'Courier New', monospace;
+      font-family: 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
       padding: 0;
       margin: 0;
-      font-size: 12px;
-      background: #1e1e1e;
-      color: #d4d4d4;
+      font-size: 13px;
+      background: linear-gradient(135deg, #f5f9f7 0%, #ffffed 100%);
+      color: #4a5f5d;
       height: 100vh;
       display: flex;
       flex-direction: column;
     }
 
     .header {
-      background: #2d2d2d;
-      padding: 12px;
-      border-bottom: 1px solid #3e3e3e;
+      background: linear-gradient(to right, #f4d4d9, #e8f5f1);
+      padding: 16px;
+      border-bottom: 2px solid #d4b8d1;
       flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(169, 140, 160, 0.1);
     }
 
     .status {
-      color: #4ec9b0;
+      color: #6ba87d;
       margin: 0 0 8px 0;
+      font-weight: 600;
     }
 
     .result {
-      color: #ce9178;
+      color: #c9739f;
       margin: 0;
+      font-weight: 500;
     }
 
     .debugger {
@@ -44,29 +47,38 @@
 
     .tabs {
       display: flex;
-      background: #2d2d2d;
-      border-bottom: 1px solid #3e3e3e;
+      background: linear-gradient(to right, #e8f5f1, #f9f0f5);
+      border-bottom: 2px solid #d4b8d1;
       flex-shrink: 0;
+      gap: 4px;
+      padding: 4px 8px;
     }
 
     .tab {
-      padding: 10px 16px;
+      padding: 10px 20px;
       cursor: pointer;
       border: none;
-      background: none;
-      color: #858585;
-      border-bottom: 2px solid transparent;
+      background: rgba(255, 255, 255, 0.4);
+      color: #7a8b89;
+      border-radius: 12px 12px 0 0;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+
+    .tab:hover {
+      background: rgba(169, 140, 160, 0.2);
     }
 
     .tab.active {
-      color: #d4d4d4;
-      border-bottom-color: #007acc;
+      color: #d17ca3;
+      background: #faf8f3;
+      box-shadow: 0 2px 6px rgba(169, 140, 160, 0.15);
     }
 
     .tab-content {
       flex: 1;
       overflow-y: auto;
-      border-top: 1px solid #3e3e3e;
+      background: #ffffed;
     }
 
     .logs-panel {
@@ -79,83 +91,89 @@
     }
 
     .log-entry {
-      padding: 8px 12px;
-      border-bottom: 1px solid #333;
+      padding: 10px 14px;
+      border-bottom: 1px solid #ede8ed;
     }
 
     .log-entry.warn {
-      color: #dcdcaa;
+      color: #b89a5f;
     }
 
     .log-entry.error {
-      color: #f48771;
+      color: #d68585;
     }
 
     .log-entry.info {
-      color: #4ec9b0;
+      color: #6ba87d;
     }
 
     .log-entry.log {
-      color: #d4d4d4;
+      color: #4a5f5d;
     }
 
     .log-entry.request {
-      color: #9cdcfe;
+      color: #5a8fa8;
     }
 
     .log-timestamp {
-      color: #6a9955;
+      color: #9ba9a6;
       margin-right: 8px;
+      font-size: 11px;
     }
 
     .method-tag {
-      padding: 2px 6px;
-      border-radius: 3px;
-      margin-right: 8px;
-      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 8px;
+      margin-right: 10px;
+      font-weight: 600;
+      font-size: 11px;
+      display: inline-block;
     }
 
     .method-get {
-      background: #4ec9b0;
-      color: #1e1e1e;
+      background: #c9e4d8;
+      color: #4a6f63;
     }
 
     .method-post {
-      background: #d19a66;
-      color: #1e1e1e;
+      background: #f0d4e1;
+      color: #7d4f68;
     }
 
     .status-ok {
-      color: #89d185;
+      color: #6ba87d;
+      font-weight: 600;
     }
 
     .status-error {
-      color: #f48771;
+      color: #d68585;
+      font-weight: 600;
     }
 
     .request-url {
-      color: #ce9178;
+      color: #c9739f;
       word-break: break-all;
     }
 
     .collapsible {
       cursor: pointer;
       user-select: none;
+      color: #6ba87d;
+      font-weight: 500;
     }
 
     .collapsible::before {
-      content: '▶ ';
-      color: #858585;
+      content: '🌿 ';
       margin-right: 4px;
     }
 
     .collapsible.expanded::before {
-      content: '▼ ';
+      content: '🌱 ';
     }
 
     .collapsible-content {
       margin-left: 16px;
-      margin-top: 4px;
+      margin-top: 6px;
       display: none;
     }
 
@@ -164,30 +182,34 @@
     }
 
     .json-object {
-      background: #252526;
-      padding: 8px;
-      border-radius: 4px;
-      margin-top: 4px;
+      background: linear-gradient(to right, #f9f5f9, #f5f9f7);
+      padding: 10px;
+      border-left: 3px solid #c9739f;
+      border-radius: 6px;
+      margin-top: 6px;
       white-space: pre-wrap;
       word-break: break-word;
-      color: #ce9178;
+      color: #7a7a9f;
       max-height: 300px;
       overflow-y: auto;
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 11px;
     }
   </style>
 </head>
 
 <body>
   <div class="header">
+    <p style="margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #c9739f;">🌸 DFP Harness Debugger 🌸</p>
     <p class="status" id="status">Loading…</p>
     <p class="result" id="result"></p>
   </div>
 
   <div class="debugger">
     <div class="tabs">
-      <button class="tab active" onclick="switchTab('summary')">Summary</button>
-      <button class="tab" onclick="switchTab('requests')">Requests</button>
-      <button class="tab" onclick="switchTab('console')">Console</button>
+      <button class="tab active" onclick="switchTab('summary')">📊 Summary</button>
+      <button class="tab" onclick="switchTab('requests')">📡 Requests</button>
+      <button class="tab" onclick="switchTab('console')">📝 Console</button>
     </div>
 
     <div class="tab-content">
@@ -229,15 +251,18 @@
       };
 
       function updateSummary() {
-        var html = '<div style="color: #4ec9b0;">';
-        html += '<div style="margin-bottom: 12px;"><strong>Telemetry ID:</strong> ' + (telemetryId || 'N/A') + '</div>';
-        html += '<div style="margin-bottom: 8px;"><strong>Status:</strong></div>';
-        html += '<div style="margin-left: 16px; color: #d4d4d4;">';
-        html += '✓ Submit reached: ' + (submitReached ? '<span style="color: #89d185;">yes</span>' : '<span style="color: #f48771;">no</span>') + '<br>';
-        html += '✓ Submit failed: ' + (submitFailed ? '<span style="color: #f48771;">yes</span>' : '<span style="color: #89d185;">no</span>') + '<br>';
-        html += '✓ Errors posted: ' + (errorsPosted ? '<span style="color: #89d185;">yes</span>' : '<span style="color: #f48771;">no</span>') + '<br>';
-        html += '✓ Request count: ' + requestLogs.length + '<br>';
-        html += '✓ Console logs: ' + consoleLogs.length + '<br>';
+        var html = '<div style="color: #4a5f5d;">';
+        html += '<div style="margin-bottom: 16px; padding: 12px; background: linear-gradient(to right, #f0e8f5, #e8f5f1); border-radius: 10px; border-left: 4px solid #c9739f;">';
+        html += '<strong style="color: #c9739f; font-size: 14px;">🌸 Telemetry ID</strong><br>';
+        html += '<code style="background: #faf8f3; padding: 6px 10px; border-radius: 6px; display: inline-block; margin-top: 6px; color: #6ba87d; font-family: monospace; font-size: 11px;">' + (telemetryId || 'N/A') + '</code>';
+        html += '</div>';
+        html += '<div style="margin-bottom: 12px;"><strong style="color: #6ba87d; font-size: 13px;">🌿 Status</strong></div>';
+        html += '<div style="margin-left: 8px; background: #f9f9f9; padding: 12px; border-radius: 8px;">';
+        html += '🌱 Submit reached: ' + (submitReached ? '<span style="color: #6ba87d; font-weight: 600;">✓ yes</span>' : '<span style="color: #d68585; font-weight: 600;">✗ no</span>') + '<br>';
+        html += '🌱 Submit failed: ' + (submitFailed ? '<span style="color: #d68585; font-weight: 600;">✓ yes</span>' : '<span style="color: #6ba87d; font-weight: 600;">✗ no</span>') + '<br>';
+        html += '🌱 Errors posted: ' + (errorsPosted ? '<span style="color: #6ba87d; font-weight: 600;">✓ yes</span>' : '<span style="color: #d68585; font-weight: 600;">✗ no</span>') + '<br>';
+        html += '🌱 Request count: <strong>' + requestLogs.length + '</strong><br>';
+        html += '🌱 Console logs: <strong>' + consoleLogs.length + '</strong><br>';
         html += '</div></div>';
         document.getElementById('summary-content').innerHTML = html;
       }
@@ -245,25 +270,25 @@
       function updateRequests() {
         var html = '';
         if (requestLogs.length === 0) {
-          html = '<div style="padding: 12px; color: #6a9955;">No requests captured</div>';
+          html = '<div style="padding: 12px; color: #9ba9a6; text-align: center; margin-top: 20px;">🌾 No requests captured</div>';
         } else {
           requestLogs.forEach(function (log, idx) {
             var methodClass = log.method === 'POST' ? 'method-post' : 'method-get';
             var statusClass = (log.status && log.status < 400) ? 'status-ok' : 'status-error';
-            html += '<div class="log-entry request">';
-            html += '<div style="display: flex; align-items: center; margin-bottom: 6px;">';
+            html += '<div class="log-entry request" style="background: idx % 2 === 0 ? \'#fafafa\' : \'white\';">';
+            html += '<div style="display: flex; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">';
             html += '<span class="method-tag ' + methodClass + '">' + log.method + '</span>';
             html += '<span class="request-url">' + log.url + '</span>';
             html += '</div>';
-            html += '<div style="margin-left: 16px; color: #858585; font-size: 11px;">';
-            html += 'Status: <span class="' + statusClass + '">' + (log.status || 'error') + '</span> | ';
-            html += 'Duration: ' + log.durationMs + 'ms';
+            html += '<div style="margin-left: 4px; color: #9ba9a6; font-size: 11px;">';
+            html += '📊 Status: <span class="' + statusClass + '">' + (log.status || '⚠️ network error') + '</span> | ';
+            html += '⏱️ Duration: ' + log.durationMs + 'ms';
             html += '</div>';
             if (log.payload) {
-              html += '<div class="collapsible" onclick="this.classList.toggle(\'expanded\')" style="margin-left: 16px; margin-top: 6px;">';
-              html += 'Payload';
+              html += '<div class="collapsible" onclick="this.classList.toggle(\'expanded\')" style="margin-left: 4px; margin-top: 8px;">';
+              html += 'View Payload';
               html += '<div class="collapsible-content">';
-              if (log.payload.raw) html += '<div>Raw: <span style="color: #ce9178;">' + escapeHtml(log.payload.raw) + '</span></div>';
+              if (log.payload.raw) html += '<div style="margin-bottom: 8px;"><strong style="color: #4a5f5d;">Raw:</strong><br><span style="color: #7a7a9f; font-size: 11px;">' + escapeHtml(log.payload.raw) + '</span></div>';
               if (log.payload.decoded) html += '<div class="json-object">' + escapeHtml(JSON.stringify(log.payload.decoded, null, 2)) + '</div>';
               html += '</div></div>';
             }
@@ -276,18 +301,23 @@
       function updateConsole() {
         var html = '';
         if (consoleLogs.length === 0) {
-          html = '<div style="padding: 12px; color: #6a9955;">No console output</div>';
+          html = '<div style="padding: 12px; color: #9ba9a6; text-align: center; margin-top: 20px;">🌾 No console output yet</div>';
         } else {
           consoleLogs.forEach(function (log) {
             var levelClass = log.level || 'log';
+            var levelIcon = '📝';
+            if (levelClass === 'warn') levelIcon = '⚠️';
+            else if (levelClass === 'error') levelIcon = '❌';
+            else if (levelClass === 'info') levelIcon = 'ℹ️';
+
             html += '<div class="log-entry ' + levelClass + '">';
+            html += '<span style="margin-right: 6px;">' + levelIcon + '</span>';
             html += '<span class="log-timestamp">[' + new Date(log.ts).toLocaleTimeString() + ']</span>';
-            html += '<span style="color: #969696;">' + log.level + ':</span> ';
             if (log.args) {
               html += log.args.map(function (arg) { return escapeHtml(String(arg)); }).join(' ');
             } else if (log.message) {
               html += escapeHtml(log.message);
-              if (log.filename) html += ' (' + log.filename + ':' + log.lineno + ':' + log.colno + ')';
+              if (log.filename) html += ' <span style="color: #9ba9a6;">(' + log.filename + ':' + log.lineno + ':' + log.colno + ')</span>';
             } else if (log.reason) {
               html += typeof log.reason === 'string' ? escapeHtml(log.reason) : escapeHtml(JSON.stringify(log.reason));
             }
@@ -554,6 +584,10 @@
         captureConsole();
         captureFetch();
         captureXHR();
+
+        setInterval(() => {
+          console.info('Heartbeat - still alive at ' + new Date().toISOString());
+        }, 15000)
 
         statusEl.textContent = 'Loading telemetry.js and calling GetTelemetryID once (submitURL: ' + submitURL + ')…';
 
