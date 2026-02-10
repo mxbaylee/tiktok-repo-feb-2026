@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DFP Harness — Embed</title>
+  <style>
+    body {
+      font-family: 'Monaco', 'Courier New', monospace;
+      padding: 0;
+      margin: 0;
+      font-size: 12px;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      background: #2d2d2d;
+      padding: 12px;
+      border-bottom: 1px solid #3e3e3e;
+      flex-shrink: 0;
+    }
+
+    .status {
+      color: #4ec9b0;
+      margin: 0 0 8px 0;
+    }
+
+    .result {
+      color: #ce9178;
+      margin: 0;
+    }
+
+    .debugger {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tabs {
+      display: flex;
+      background: #2d2d2d;
+      border-bottom: 1px solid #3e3e3e;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      padding: 10px 16px;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: #858585;
+      border-bottom: 2px solid transparent;
+    }
+
+    .tab.active {
+      color: #d4d4d4;
+      border-bottom-color: #007acc;
+    }
+
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      border-top: 1px solid #3e3e3e;
+    }
+
+    .logs-panel {
+      display: none;
+    }
+
+    .logs-panel.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .log-entry {
+      padding: 8px 12px;
+      border-bottom: 1px solid #333;
+    }
+
+    .log-entry.warn {
+      color: #dcdcaa;
+    }
+
+    .log-entry.error {
+      color: #f48771;
+    }
+
+    .log-entry.info {
+      color: #4ec9b0;
+    }
+
+    .log-entry.log {
+      color: #d4d4d4;
+    }
+
+    .log-entry.request {
+      color: #9cdcfe;
+    }
+
+    .log-timestamp {
+      color: #6a9955;
+      margin-right: 8px;
+    }
+
+    .method-tag {
+      padding: 2px 6px;
+      border-radius: 3px;
+      margin-right: 8px;
+      font-weight: bold;
+    }
+
+    .method-get {
+      background: #4ec9b0;
+      color: #1e1e1e;
+    }
+
+    .method-post {
+      background: #d19a66;
+      color: #1e1e1e;
+    }
+
+    .status-ok {
+      color: #89d185;
+    }
+
+    .status-error {
+      color: #f48771;
+    }
+
+    .request-url {
+      color: #ce9178;
+      word-break: break-all;
+    }
+
+    .collapsible {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .collapsible::before {
+      content: '▶ ';
+      color: #858585;
+      margin-right: 4px;
+    }
+
+    .collapsible.expanded::before {
+      content: '▼ ';
+    }
+
+    .collapsible-content {
+      margin-left: 16px;
+      margin-top: 4px;
+      display: none;
+    }
+
+    .collapsible.expanded .collapsible-content {
+      display: block;
+    }
+
+    .json-object {
+      background: #252526;
+      padding: 8px;
+      border-radius: 4px;
+      margin-top: 4px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #ce9178;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="header">
+    <p class="status" id="status">Loading…</p>
+    <p class="result" id="result"></p>
+  </div>
+
+  <div class="debugger">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('summary')">Summary</button>
+      <button class="tab" onclick="switchTab('requests')">Requests</button>
+      <button class="tab" onclick="switchTab('console')">Console</button>
+    </div>
+
+    <div class="tab-content">
+      <div id="summary" class="logs-panel active">
+        <div style="padding: 12px;">
+          <div id="summary-content"></div>
+        </div>
+      </div>
+
+      <div id="requests" class="logs-panel">
+        <div id="requests-content"></div>
+      </div>
+
+      <div id="console" class="logs-panel">
+        <div id="console-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var FALLBACK_UUID = '4fd394a2-bc99-47c5-86d2-64414ee3d1db';
+      var PUBLIC_TOKEN = 'public-token-test-d675cd07-7ecb-44f5-8044-5adb09a2d539';
+
+      // ---- Captured state ----
+      var requestLogs = [];
+      var consoleLogs = [];
+      var submitReached = false;
+      var submitFailed = false;
+      var errorsPosted = false;
+      var telemetryId = '';
+
+      // ---- UI Updates ----
+      window.switchTab = function (tabName) {
+        document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+        document.querySelectorAll('.logs-panel').forEach(function (p) { p.classList.remove('active'); });
+        event.target.classList.add('active');
+        document.getElementById(tabName).classList.add('active');
+      };
+
+      function updateSummary() {
+        var html = '<div style="color: #4ec9b0;">';
+        html += '<div style="margin-bottom: 12px;"><strong>Telemetry ID:</strong> ' + (telemetryId || 'N/A') + '</div>';
+        html += '<div style="margin-bottom: 8px;"><strong>Status:</strong></div>';
+        html += '<div style="margin-left: 16px; color: #d4d4d4;">';
+        html += '✓ Submit reached: ' + (submitReached ? '<span style="color: #89d185;">yes</span>' : '<span style="color: #f48771;">no</span>') + '<br>';
+        html += '✓ Submit failed: ' + (submitFailed ? '<span style="color: #f48771;">yes</span>' : '<span style="color: #89d185;">no</span>') + '<br>';
+        html += '✓ Errors posted: ' + (errorsPosted ? '<span style="color: #89d185;">yes</span>' : '<span style="color: #f48771;">no</span>') + '<br>';
+        html += '✓ Request count: ' + requestLogs.length + '<br>';
+        html += '✓ Console logs: ' + consoleLogs.length + '<br>';
+        html += '</div></div>';
+        document.getElementById('summary-content').innerHTML = html;
+      }
+
+      function updateRequests() {
+        var html = '';
+        if (requestLogs.length === 0) {
+          html = '<div style="padding: 12px; color: #6a9955;">No requests captured</div>';
+        } else {
+          requestLogs.forEach(function (log, idx) {
+            var methodClass = log.method === 'POST' ? 'method-post' : 'method-get';
+            var statusClass = (log.status && log.status < 400) ? 'status-ok' : 'status-error';
+            html += '<div class="log-entry request">';
+            html += '<div style="display: flex; align-items: center; margin-bottom: 6px;">';
+            html += '<span class="method-tag ' + methodClass + '">' + log.method + '</span>';
+            html += '<span class="request-url">' + log.url + '</span>';
+            html += '</div>';
+            html += '<div style="margin-left: 16px; color: #858585; font-size: 11px;">';
+            html += 'Status: <span class="' + statusClass + '">' + (log.status || 'error') + '</span> | ';
+            html += 'Duration: ' + log.durationMs + 'ms';
+            html += '</div>';
+            if (log.payload) {
+              html += '<div class="collapsible" onclick="this.classList.toggle(\'expanded\')" style="margin-left: 16px; margin-top: 6px;">';
+              html += 'Payload';
+              html += '<div class="collapsible-content">';
+              if (log.payload.raw) html += '<div>Raw: <span style="color: #ce9178;">' + escapeHtml(log.payload.raw) + '</span></div>';
+              if (log.payload.decoded) html += '<div class="json-object">' + escapeHtml(JSON.stringify(log.payload.decoded, null, 2)) + '</div>';
+              html += '</div></div>';
+            }
+            html += '</div>';
+          });
+        }
+        document.getElementById('requests-content').innerHTML = html;
+      }
+
+      function updateConsole() {
+        var html = '';
+        if (consoleLogs.length === 0) {
+          html = '<div style="padding: 12px; color: #6a9955;">No console output</div>';
+        } else {
+          consoleLogs.forEach(function (log) {
+            var levelClass = log.level || 'log';
+            html += '<div class="log-entry ' + levelClass + '">';
+            html += '<span class="log-timestamp">[' + new Date(log.ts).toLocaleTimeString() + ']</span>';
+            html += '<span style="color: #969696;">' + log.level + ':</span> ';
+            if (log.args) {
+              html += log.args.map(function (arg) { return escapeHtml(String(arg)); }).join(' ');
+            } else if (log.message) {
+              html += escapeHtml(log.message);
+              if (log.filename) html += ' (' + log.filename + ':' + log.lineno + ':' + log.colno + ')';
+            } else if (log.reason) {
+              html += typeof log.reason === 'string' ? escapeHtml(log.reason) : escapeHtml(JSON.stringify(log.reason));
+            }
+            html += '</div>';
+          });
+        }
+        document.getElementById('console-content').innerHTML = html;
+      }
+
+      function escapeHtml(text) {
+        var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+        return String(text).replace(/[&<>"']/g, function (m) { return map[m]; });
+      }
+
+      // ---- UI Display (no longer send to native) ----
+      function sendResult(payload) {
+        telemetryId = payload.telemetryId;
+        updateSummary();
+      }
+
+      function sendRequestLog(entry) {
+        updateRequests();
+      }
+
+      function sendConsoleLog(entry) {
+        updateConsole();
+      }
+
+      // ---- Helpers ----
+      function nowMs() { return Date.now(); }
+
+      function safeStringify(x) {
+        try { return JSON.stringify(x); } catch (_) { return String(x); }
+      }
+
+      function truncate(str, maxLen) {
+        if (typeof str !== 'string') str = String(str);
+        if (!maxLen) maxLen = 4096;
+        if (str.length <= maxLen) return str;
+        return str.slice(0, maxLen) + '…(truncated, ' + str.length + ' chars total)';
+      }
+
+      function tryDecodeBase64Json(maybeB64) {
+        if (typeof maybeB64 !== 'string') return null;
+        // quick filter: base64-ish
+        if (!/^[A-Za-z0-9+/=]+$/.test(maybeB64) || maybeB64.length < 16) return null;
+        try {
+          var decoded = atob(maybeB64);
+          // decoded should be JSON
+          var obj = JSON.parse(decoded);
+          return obj;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function normalizeUrlStr(url) {
+        try {
+          // handle relative urls, Request objects, etc.
+          if (typeof url === 'string') return url;
+          if (url && typeof url.url === 'string') return url.url; // Request
+          return String(url);
+        } catch (_) {
+          return '';
+        }
+      }
+
+      function isSubmitOrErrors(urlStr) {
+        return !!urlStr && (/\/submit\/?$/.test(urlStr) || /\/errors\/?$/.test(urlStr));
+      }
+
+      function observeUrl(urlStr, method, status, durationMs, payloadInfo) {
+        if (!isSubmitOrErrors(urlStr)) return;
+
+        if (/\/submit\/?$/.test(urlStr)) {
+          submitReached = true;
+          if (status === null || status >= 400) submitFailed = true;
+        }
+        if (/\/errors\/?$/.test(urlStr)) {
+          errorsPosted = true;
+        }
+
+        var entry = {
+          url: urlStr,
+          method: method || 'GET',
+          status: status,               // null indicates network error / thrown
+          durationMs: durationMs,
+          payload: payloadInfo || null  // may include raw + decoded
+        };
+
+        requestLogs.push(entry);
+        sendRequestLog(entry);
+      }
+
+      function describeBody(body) {
+        // Returns { raw: string|null, decoded: object|null, note?: string }
+        if (body == null) return { raw: null, decoded: null };
+        // If it's already a string
+        if (typeof body === 'string') {
+          var decoded = tryDecodeBase64Json(body);
+          return { raw: truncate(body), decoded: decoded };
+        }
+
+        // URLSearchParams
+        if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) {
+          return { raw: truncate(body.toString()), decoded: null };
+        }
+
+        // FormData (best effort)
+        if (typeof FormData !== 'undefined' && body instanceof FormData) {
+          try {
+            var parts = [];
+            body.forEach(function (v, k) {
+              // avoid dumping blobs
+              var val = (v && v.name) ? ('[File:' + v.name + ']') : String(v);
+              parts.push(k + '=' + val);
+            });
+            return { raw: truncate(parts.join('&')), decoded: null, note: 'formdata' };
+          } catch (_) {
+            return { raw: '[[unavailable]]', decoded: null, note: 'formdata-unavailable' };
+          }
+        }
+
+        // Blob / ArrayBuffer / Streams etc: don't attempt
+        if (typeof Blob !== 'undefined' && body instanceof Blob) {
+          return { raw: '[[blob ' + body.size + ' bytes]]', decoded: null };
+        }
+        if (typeof ArrayBuffer !== 'undefined' && body instanceof ArrayBuffer) {
+          return { raw: '[[arraybuffer ' + body.byteLength + ' bytes]]', decoded: null };
+        }
+
+        // Generic object
+        if (typeof body === 'object') {
+          return { raw: truncate(safeStringify(body)), decoded: null, note: 'object' };
+        }
+
+        return { raw: truncate(String(body)), decoded: null };
+      }
+
+      // ---- Console + error capture ----
+      function captureConsole() {
+        var levels = ['log', 'info', 'warn', 'error'];
+        levels.forEach(function (level) {
+          var orig = console[level] ? console[level].bind(console) : null;
+          console[level] = function () {
+            try {
+              var args = Array.prototype.slice.call(arguments);
+              var entry = {
+                ts: nowMs(),
+                level: level,
+                args: args.map(function (a) {
+                  if (a instanceof Error) return { name: a.name, message: a.message, stack: a.stack };
+                  if (typeof a === 'object') return safeStringify(a);
+                  return String(a);
+                })
+              };
+              consoleLogs.push(entry);
+              sendConsoleLog(entry);
+            } catch (_) { }
+            if (orig) return orig.apply(console, arguments);
+          };
+        });
+
+        window.addEventListener('error', function (ev) {
+          var entry = {
+            ts: nowMs(),
+            level: 'window.onerror',
+            message: ev.message || 'Script error',
+            filename: ev.filename,
+            lineno: ev.lineno,
+            colno: ev.colno,
+            error: ev.error ? { name: ev.error.name, message: ev.error.message, stack: ev.error.stack } : null
+          };
+          consoleLogs.push(entry);
+          sendConsoleLog(entry);
+        });
+
+        window.addEventListener('unhandledrejection', function (ev) {
+          var reason = ev.reason;
+          var entry = {
+            ts: nowMs(),
+            level: 'unhandledrejection',
+            reason: (reason instanceof Error)
+              ? { name: reason.name, message: reason.message, stack: reason.stack }
+              : safeStringify(reason)
+          };
+          consoleLogs.push(entry);
+          sendConsoleLog(entry);
+        });
+      }
+
+      // ---- Network capture ----
+      function captureFetch() {
+        if (!window.fetch) return;
+        var origFetch = window.fetch;
+
+        window.fetch = function (input, init) {
+          var urlStr = normalizeUrlStr(input);
+          var method = (init && init.method) ? init.method : 'GET';
+          var payloadInfo = null;
+
+          // Only compute payload for submit/errors to reduce noise
+          if (isSubmitOrErrors(urlStr) && init && 'body' in init) {
+            payloadInfo = describeBody(init.body);
+          }
+
+          var start = nowMs();
+          return origFetch.apply(this, arguments).then(function (res) {
+            observeUrl(urlStr, method, res.status, nowMs() - start, payloadInfo);
+            return res;
+          }, function (err) {
+            observeUrl(urlStr, method, null, nowMs() - start, payloadInfo);
+            throw err;
+          });
+        };
+      }
+
+      function captureXHR() {
+        if (!window.XMLHttpRequest) return;
+        var OrigXHR = window.XMLHttpRequest;
+
+        window.XMLHttpRequest = function () {
+          var xhr = new OrigXHR();
+          var urlStr = '';
+          var method = 'GET';
+          var start = 0;
+          var payloadInfo = null;
+
+          var open = xhr.open;
+          xhr.open = function (m, u) {
+            method = m;
+            urlStr = String(u);
+            return open.apply(this, arguments);
+          };
+
+          var send = xhr.send;
+          xhr.send = function (body) {
+            if (isSubmitOrErrors(urlStr)) {
+              payloadInfo = describeBody(body);
+            }
+            start = nowMs();
+            xhr.addEventListener('loadend', function () {
+              observeUrl(urlStr, method, xhr.status, nowMs() - start, payloadInfo);
+            });
+            return send.apply(this, arguments);
+          };
+
+          return xhr;
+        };
+      }
+
+      // ---- Config ----
+      function getSubmitURL() {
+        var params = new URLSearchParams(window.location.search);
+        return params.get('submitURL') || 'https://telemetry.stytch.com/submit';
+      }
+
+      // ---- Run once ----
+      function run() {
+        var submitURL = getSubmitURL();
+        var statusEl = document.getElementById('status');
+        var resultEl = document.getElementById('result');
+
+        captureConsole();
+        captureFetch();
+        captureXHR();
+
+        statusEl.textContent = 'Loading telemetry.js and calling GetTelemetryID once (submitURL: ' + submitURL + ')…';
+
+        var script = document.createElement('script');
+        script.src = 'https://elements.stytch.com/telemetry.js';
+
+        script.onload = function () {
+          if (typeof GetTelemetryID !== 'function') {
+            statusEl.textContent = 'Error: GetTelemetryID not found after loading telemetry.js';
+            sendResult({
+              telemetryId: '',
+              callCount: 1,
+              submitReached: submitReached,
+              submitFailure: true,
+              errorsPosted: errorsPosted,
+              requestLogs: requestLogs,
+              consoleLogs: consoleLogs
+            });
+            return;
+          }
+
+          GetTelemetryID({
+            publicToken: PUBLIC_TOKEN,
+            submitURL: submitURL,
+          }).then(function (tid) {
+            statusEl.textContent = 'Done.';
+            resultEl.textContent = 'Telemetry ID: ' + tid + (tid === FALLBACK_UUID ? ' (fallback)' : '');
+
+            sendResult({
+              telemetryId: tid,
+              callCount: 1,
+              submitReached: submitReached,
+              submitFailure: submitFailed,
+              errorsPosted: errorsPosted,
+              requestLogs: requestLogs,
+              consoleLogs: consoleLogs
+            });
+          }).catch(function (err) {
+            statusEl.textContent = 'GetTelemetryID rejected: ' + (err && err.message ? err.message : String(err));
+            resultEl.textContent = 'Error: ' + String(err);
+
+            // If GetTelemetryID throws, we still want to ship what we observed.
+            sendResult({
+              telemetryId: FALLBACK_UUID,
+              callCount: 1,
+              submitReached: submitReached,
+              submitFailure: true,
+              errorsPosted: errorsPosted,
+              requestLogs: requestLogs,
+              consoleLogs: consoleLogs
+            });
+          });
+        };
+
+        script.onerror = function () {
+          statusEl.textContent = 'Error: failed to load telemetry.js';
+          sendResult({
+            telemetryId: '',
+            callCount: 1,
+            submitReached: false,
+            submitFailure: true,
+            errorsPosted: false,
+            requestLogs: requestLogs,
+            consoleLogs: consoleLogs
+          });
+        };
+
+        document.head.appendChild(script);
+      }
+
+      run();
+    })();
+  </script>
+</body>
+
+</html>
